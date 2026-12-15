@@ -8,9 +8,6 @@ from dataclasses import dataclass
 from urllib.parse import urljoin, urlsplit
 
 import httpx
-import trafilatura
-from lxml import etree
-from lxml import html as lxml_html
 
 from app.modules.inbox.schemas import normalize_url
 
@@ -23,6 +20,22 @@ USER_AGENT = (
 )
 HTML_CONTENT_TYPES = {"text/html", "application/xhtml+xml"}
 MANUAL_CONTENT_HINT = "请打开原文并手动粘贴正文"
+
+
+class _LazyTrafilatura:
+    """延迟导入 trafilatura（约 1 秒），首次抽取正文时才加载，保持模块属性可被测试替换。"""
+
+    _module = None
+
+    def __getattr__(self, name: str):
+        if _LazyTrafilatura._module is None:
+            import trafilatura as module
+
+            _LazyTrafilatura._module = module
+        return getattr(_LazyTrafilatura._module, name)
+
+
+trafilatura = _LazyTrafilatura()
 
 
 class FetchError(Exception):
@@ -86,6 +99,9 @@ def _decode_document(body: bytes, encoding: str | None) -> str:
 
 def _fallback_text(document: str) -> str | None:
     """正文识别器失败时，从 article/main/body 提取可读文本并剔除明显噪声。"""
+    from lxml import etree
+    from lxml import html as lxml_html
+
     try:
         root = lxml_html.fromstring(document)
     except (etree.LxmlError, ValueError, TypeError):

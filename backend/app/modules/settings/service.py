@@ -1,10 +1,12 @@
 """个人设置、模型配置保存与真实连接测试。"""
 
+from __future__ import annotations
+
 import time
 from collections.abc import Callable
 from datetime import datetime
+from typing import TYPE_CHECKING
 
-from openai import APIConnectionError, APIStatusError, APITimeoutError, OpenAI
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
@@ -25,6 +27,12 @@ from app.modules.settings.schemas import (
     SettingsResponse,
     validate_provider_fields,
 )
+
+if TYPE_CHECKING:
+    from openai import OpenAI
+
+# 保持模块属性存在（测试可替换），但启动时不导入 openai；首次测试连接再延迟导入。
+OpenAI = None
 
 
 def _get_config(db: Session, user_id: int, provider: LLMProvider) -> UserLLMConfig | None:
@@ -152,6 +160,8 @@ def delete_llm_config(db: Session, user: User, provider: LLMProvider) -> Setting
 
 
 def _connection_error(exc: Exception) -> str:
+    from openai import APIConnectionError, APIStatusError, APITimeoutError
+
     if isinstance(exc, APIStatusError):
         if exc.status_code in {401, 403}:
             return "API Key 无效或没有访问权限"
@@ -203,7 +213,14 @@ def test_llm_connection(
     api_key = _resolve_test_key(user, provider, saved, data.api_key)
     started = monotonic()
     try:
-        factory = sdk_factory or OpenAI
+        if sdk_factory is not None:
+            factory = sdk_factory
+        elif OpenAI is not None:
+            factory = OpenAI
+        else:
+            from openai import OpenAI as sdk_class
+
+            factory = sdk_class
         sdk = factory(
             api_key=api_key,
             base_url=base_url,

@@ -53,10 +53,13 @@
   --el-bg-color-overlay: #fbfaf6;
   --el-border-radius-base: 10px;
   --el-font-family: var(--font-body);
+  /* 弹层/折叠动效压到 60ms 内，交互反馈更跟手 */
+  --el-transition-duration: 0.06s;
+  --el-transition-duration-fast: 0.05s;
 }
 
 *, *::before, *::after { box-sizing: border-box; margin: 0; }
-html { min-width: 320px; scroll-behavior: smooth; }
+html { min-width: 320px; }
 body { min-width: 320px; min-height: 100vh; background: var(--paper); }
 body::before { position: fixed; z-index: -1; inset: 0; background: radial-gradient(circle at 8% 12%, rgb(196 154 84 / 7%), transparent 27%), radial-gradient(circle at 88% 22%, rgb(148 167 143 / 10%), transparent 30%); content: ''; pointer-events: none; }
 button, input, textarea, select { font: inherit; }
@@ -107,7 +110,7 @@ p { text-wrap: pretty; }
 .el-alert { border: 1px solid var(--line-soft); border-radius: 13px; }
 .el-tag { border-radius: 99px; font-weight: 500; }
 .el-empty__description p { color: var(--ink-muted); }
-.el-loading-mask { border-radius: inherit; background-color: rgb(244 241 233 / 76%); backdrop-filter: blur(3px); }
+.el-loading-mask { border-radius: inherit; background-color: rgb(244 241 233 / 76%); backdrop-filter: blur(3px); transition-duration: .06s; }
 .el-pagination { --el-pagination-button-bg-color: transparent; --el-pagination-hover-color: var(--vermilion); }
 .el-pagination button, .el-pager li { border-radius: 50%; }
 .el-tabs__item { height: 52px; color: var(--ink-secondary); font-size: 15px; }

@@ -1,14 +1,15 @@
 """统一 LLM 客户端：配置、超时、重试、限额和审计日志。"""
 
+from __future__ import annotations
+
 import json
 import time
 from collections.abc import Callable
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
+from typing import TYPE_CHECKING
 from zoneinfo import ZoneInfo
 
-from openai import APIConnectionError, APIStatusError, APITimeoutError, OpenAI
-from openai.types.chat import ChatCompletion
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
@@ -17,6 +18,10 @@ from app.core.time import now_utc
 from app.llm.config import LLMRuntimeConfig, resolve_llm_config
 from app.llm.models import LLMCallLog
 from app.modules.auth.models import User
+
+if TYPE_CHECKING:
+    from openai import OpenAI
+    from openai.types.chat import ChatCompletion
 
 
 @dataclass(frozen=True)
@@ -55,12 +60,14 @@ class LLMClient:
         self.current_time = current_time
 
     def _prepare(self) -> OpenAI:
-        """延迟到真实调用时解析配置，避免模型状态遮蔽请求参数校验。"""
+        """延迟到真实调用时解析配置并导入 SDK，避免拖慢应用启动。"""
         if self.config is None:
             self.config = resolve_llm_config(
                 self.db, self.user_id, allow_placeholder=self.sdk is not None
             )
         if self.sdk is None:
+            from openai import OpenAI
+
             self.sdk = OpenAI(
                 api_key=self.config.api_key,
                 base_url=self.config.base_url,
@@ -200,12 +207,16 @@ class LLMClient:
 
     @staticmethod
     def _is_retryable(error: Exception) -> bool:
+        from openai import APIConnectionError, APIStatusError
+
         return isinstance(error, APIConnectionError) or (
             isinstance(error, APIStatusError) and error.status_code >= 500
         )
 
     @staticmethod
     def _error_type(error: Exception) -> str:
+        from openai import APIConnectionError, APIStatusError, APITimeoutError
+
         if isinstance(error, APITimeoutError):
             return "timeout"
         if isinstance(error, APIConnectionError):

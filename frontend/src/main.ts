@@ -5,7 +5,7 @@ import ElementPlus from 'element-plus'
 import 'element-plus/dist/index.css'
 
 import App from './App.vue'
-import router from './router'
+import router, { warmRoutes } from './router'
 import './style.css'
 
 const app = createApp(App)
@@ -19,3 +19,12 @@ if (!/Electron/i.test(navigator.userAgent)) {
   registerSW({ immediate: true })
 }
 app.mount('#app')
+
+// 等首屏完成两次绘制后再预热其余页面分包，避免与首次内容绘制争抢主线程。
+window.addEventListener('load', () => {
+  window.requestAnimationFrame(() => {
+    window.requestAnimationFrame(() => {
+      window.requestIdleCallback(() => warmRoutes(), { timeout: 500 })
+    })
+  })
+})

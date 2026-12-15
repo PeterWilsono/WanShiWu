@@ -23,11 +23,16 @@ def _ensure_sqlite_dir(url: str) -> None:
 
 _ensure_sqlite_dir(settings.database_url)
 
-engine = create_engine(
-    settings.database_url,
+_is_sqlite = settings.database_url.startswith("sqlite")
+_is_file_sqlite = _is_sqlite and ":memory:" not in settings.database_url
+_engine_options: dict[str, object] = {
     # SQLite 默认禁止跨线程使用连接，FastAPI 多线程场景需关闭该检查
-    connect_args={"check_same_thread": False} if settings.database_url.startswith("sqlite") else {},
-)
+    "connect_args": {"check_same_thread": False} if _is_sqlite else {},
+}
+if _is_file_sqlite:
+    # 默认 5+10 连接在并发或慢任务时容易排队 30 秒；扩大连接池并缩短等待时间。
+    _engine_options.update({"pool_size": 10, "max_overflow": 20, "pool_timeout": 5})
+engine = create_engine(settings.database_url, **_engine_options)
 
 
 @event.listens_for(Engine, "connect")

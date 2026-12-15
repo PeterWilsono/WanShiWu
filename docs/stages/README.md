@@ -75,7 +75,20 @@
 | [阶段 11.3](11-3-affirmations-close-cleanup.md) | 48 条首页小签、关闭确认、项目瘦身与 GitHub 上传检查 | 已完成（4 个旧构建目录待手动清理） |
 | [阶段 12.1](12-1-github-public-release.md) | 用户首页、开发文档拆分、公开仓库、CI 验收与安装包 Release | 已完成 |
 | [阶段 13.1](13-1-project-architecture-guide.md) | 全栈源码审查、通俗架构教程与专业 Word 成品 | 已完成 |
+| [阶段 14.1](14-1-android-foundation.md) | 独立 Android 工程、移动设计系统、认证与待办闭环、APK 原生验收 | 已完成 |
+| [阶段 14.2](14-2-android-life-interactions.md) | 待办/日程/账目/AI 确认单、删除撤销、卡片编辑与退出确认 | 已完成 |
+| [阶段 14.3](14-3-android-pantry-recipes.md) | Android 食材库存、采购、AI 菜谱、做菜幂等扣减与原生验收 | 已完成 |
+| [阶段 14.4](14-4-android-inbox-sharing.md) | Android 收藏箱、全文搜索、失败恢复、系统分享与原生验收 | 已完成 |
+| [阶段 14.5](14-5-android-trip-planning.md) | 旅行时间轴、分类预算、实际花销、AI 草稿与导出分享 | 已完成 |
+| [阶段 15.1](15-1-android-sharing-offline.md) | 整块 PNG 分享、居中“记”、手机 AI 设置、本地通知、安全会话与离线只读 | 实现与浏览器验收完成，原生设备验收待补 |
+| [阶段 16](16-android-standalone-local.md) | Android 本机账号、全模块本地数据、原子加密存储、可选直连 AI 与无后端验收 | 实现、183 项测试、无后端 E2E 与 APK 编译完成，真机专项待补 |
+| [阶段 16.1](16-1-android-safe-area-completed-help.md) | 真实状态栏安全区、今日已完成可改可删、关于与使用帮助 | 实现、212 项测试、S8 浏览器验收与 APK 编译完成，真机状态栏待补 |
+| [阶段 17](17-android-pantry-ledger-web-insights.md) | 刷新反馈、单批次消耗、菜谱基础品、真实网页收藏、日程同步、月度账目与 AI 省钱分析 | 实现、261 项测试与 S10 验收完成，真实 AI Key 和真机专项待补 |
+| [阶段 18](18-wechat-miniprogram-foundation.md) | 原生微信小程序：今日、生活、厨房、收藏、旅行、备份与本地数据层 | 9 页面、5 入口、8 项核心测试与应用卡完成，真机/微信发布待补 |
 | [阶段 19](19-desktop-data-location.md) | 桌面版数据默认跟随安装目录、首次启动自动迁移、软件内更换保存位置 | 实现、10 项模块测试、真实窗口验收与 1.0.3 安装包完成 |
+| [阶段 20](20-android-launch-back-ledger-consume.md) | 安卓启动动画、返回键直达今日、记账按钮上移吸顶、库存卡片直接消耗 | 实现、281 项测试、S11 页面验收与 0.8.1 APK 编译完成，真机返回键待验 |
 | [阶段 21](21-ai-todo-event-routing.md) | AI 把“到点去做的事”落进待办而不是日程，确认卡片可一键改为待办 | 实现、358 项后端测试与真实页面/确认接口验证完成，真实模型待 Key 实测 |
+| [阶段 22](22-android-custom-category-groups.md) | 安卓账目自定义分类（新建/改名/删除）与多分类组合按月合计 | 实现、287 项测试、S12 页面验收与 0.8.2 APK 完成，真机触控待补 |
+| [阶段 23](23-desktop-responsiveness.md) | PC 桌面版响应速度优化：GPU 加速、启动页先显示、页面切换与弹层压到 200ms 内、路由预热与缓存 | 真实桌面窗口验收：页面 16–171ms、弹层 165ms、360 项后端测试通过，1.0.5 安装包完成 |
 
 后续每完成一个小任务，都会新增对应说明并更新此索引。

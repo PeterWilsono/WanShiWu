@@ -4,6 +4,8 @@
 业务路由随阶段推进逐个注册；当前已具备统一响应、统一异常、结构化日志与认证接口。
 """
 
+import logging
+import threading
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 
@@ -29,15 +31,28 @@ setup_logging(settings.log_level)
 
 @asynccontextmanager
 async def lifespan(_: FastAPI) -> AsyncIterator[None]:
-    """进程启动时开启提醒调度，关闭时释放调度器线程。"""
-    scheduler = create_scheduler() if settings.scheduler_enabled else None
-    if scheduler is not None:
-        scheduler.start()
+    """后台线程启动提醒调度，不占用服务就绪前的导入时间。"""
+    started: list[object] = []
+
+    def _bootstrap_scheduler() -> None:
+        try:
+            scheduler = create_scheduler()
+            scheduler.start()
+            started.append(scheduler)
+        except Exception:
+            logging.getLogger("wanshiwu.scheduler").exception("scheduler bootstrap failed")
+
+    worker = None
+    if settings.scheduler_enabled:
+        worker = threading.Thread(
+            target=_bootstrap_scheduler, daemon=True, name="wanshiwu-scheduler-bootstrap"
+        )
+        worker.start()
     try:
         yield
     finally:
-        if scheduler is not None:
-            scheduler.shutdown(wait=False)
+        for scheduler in started:
+            scheduler.shutdown(wait=False)  # type: ignore[attr-defined]
 
 
 app = FastAPI(

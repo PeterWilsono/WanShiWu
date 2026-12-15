@@ -1,4 +1,5 @@
 import axios, { AxiosError } from 'axios'
+import type { AxiosResponse, InternalAxiosRequestConfig } from 'axios'
 
 import type { ApiResponse } from '../types/api'
 import { clearAccessToken, getAccessToken } from '../utils/authStorage'
@@ -56,15 +57,66 @@ function redirectToLogin(): void {
   window.location.replace(`/login?redirect=${encodeURIComponent(currentPath)}`)
 }
 
+// 页面级 GET 短缓存：切回刚看过的页面时内容同帧出现；任何写操作立即清空，避免脏数据。
+const GET_CACHE_TTL_MS = 5_000
+const GET_CACHE_PREFIXES = [
+  '/todos',
+  '/events',
+  '/transactions',
+  '/categories',
+  '/stats/',
+  '/ingredients',
+  '/shopping-items',
+  '/bookmarks',
+  '/tags',
+  '/trips',
+]
+const getCache = new Map<string, { at: number; data: unknown }>()
+const rawAdapter = axios.getAdapter(axios.defaults.adapter)
+
+function serializeParams(params: unknown): string {
+  if (!params || typeof params !== 'object') return ''
+  return Object.entries(params as Record<string, unknown>)
+    .filter(([, value]) => value !== undefined && value !== null && value !== '')
+    .sort(([left], [right]) => left.localeCompare(right))
+    .map(([key, value]) => `${key}=${Array.isArray(value) ? value.join(',') : String(value)}`)
+    .join('&')
+}
+
+function getCacheKey(config: InternalAxiosRequestConfig): string {
+  return `${config.url ?? ''}?${serializeParams(config.params)}`
+}
+
+function isCacheableGet(config: InternalAxiosRequestConfig): boolean {
+  const method = (config.method ?? 'get').toLowerCase()
+  const url = config.url ?? ''
+  return method === 'get' && GET_CACHE_PREFIXES.some((prefix) => url === prefix || url.startsWith(prefix))
+}
+
 export const http = axios.create({
   baseURL: import.meta.env.VITE_API_BASE_URL || '/api/v1',
   timeout: 10_000,
+  adapter: async (config): Promise<AxiosResponse> => {
+    const cacheable = isCacheableGet(config)
+    const key = cacheable ? getCacheKey(config) : ''
+    if (cacheable) {
+      const hit = getCache.get(key)
+      if (hit && Date.now() - hit.at < GET_CACHE_TTL_MS) {
+        return { data: hit.data, status: 200, statusText: 'OK', headers: {}, config } as AxiosResponse
+      }
+    }
+    const response = await rawAdapter(config)
+    if (cacheable) getCache.set(key, { at: Date.now(), data: response.data })
+    else if ((config.method ?? 'get').toLowerCase() !== 'get') getCache.clear()
+    return response
+  },
 })
 
-// 请求拦截器：业务 API 不必逐个手写 Authorization。
+// 请求拦截器：业务 API 不必逐个手写 Authorization；写操作先清空读缓存。
 http.interceptors.request.use((config) => {
   const token = getAccessToken()
   if (token) config.headers.set('Authorization', `Bearer ${token}`)
+  if ((config.method ?? 'get').toLowerCase() !== 'get') getCache.clear()
   return config
 })
 
@@ -74,6 +126,7 @@ http.interceptors.response.use(
     // HTTP 200 但业务码非 0 时，也按失败交给页面处理。
     if (isApiResponse(body) && body.code !== 0) {
       if (body.code === 40101) {
+        getCache.clear()
         clearAccessToken()
         redirectToLogin()
       }
@@ -85,6 +138,7 @@ http.interceptors.response.use(
     if (axios.isAxiosError(error) && error.response?.status === 401) {
       // 登录接口本身的 401 是「账号或密码错误」，应由登录页显示，不能刷新跳转。
       if (error.config?.url !== '/auth/login') {
+        getCache.clear()
         clearAccessToken()
         redirectToLogin()
       }

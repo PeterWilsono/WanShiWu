@@ -15,6 +15,9 @@ const {
 
 const SMOKE_TEST = process.argv.includes('--smoke-test')
 const CLOSE_TEST = process.argv.includes('--close-test')
+const TIMING = process.env.WANSHIWU_TIMING === '1'
+const PROCESS_STARTED_AT = Date.now()
+let clearCachesPromise = Promise.resolve()
 let mainWindow = null
 let backendProcess = null
 let backendExited = false
@@ -27,6 +30,10 @@ let closeDialogOpen = false
 let lastAffirmationIndex = -1
 let dataLocation = null
 let logDirectory = ''
+
+function logTiming(label) {
+  if (TIMING) console.log(`WANSHIWU_TIMING ${label} +${Date.now() - PROCESS_STARTED_AT}ms`)
+}
 
 function nextAffirmation() {
   let index = Math.floor(Math.random() * affirmations.length)
@@ -260,7 +267,7 @@ async function waitUntilHealthy() {
     if (backendExited) throw new Error(`本地服务提前退出（代码 ${backendExitCode ?? '未知'}）`)
     try {
       const response = await fetch(`${localOrigin}/api/v1/health`, {
-        signal: AbortSignal.timeout(1500),
+        signal: AbortSignal.timeout(800),
       })
       if (response.ok) {
         const body = await response.json()
@@ -280,6 +287,10 @@ async function startBackend() {
 
   const port = await choosePort()
   localOrigin = `http://127.0.0.1:${port}`
+  // 清理旧版 PWA 的 Service Worker 与 CacheStorage，与后端启动并行，不占用首屏时间。
+  clearCachesPromise = session.defaultSession
+    .clearStorageData({ origin: localOrigin, storages: ['serviceworkers', 'cachestorage'] })
+    .catch(() => {})
   backendExited = false
   backendExitCode = null
   const log = prepareLog()
@@ -309,6 +320,7 @@ async function startBackend() {
   })
   backendProcess.once('close', () => log.stream.end())
   await waitUntilHealthy()
+  logTiming('backend-ready')
   return log.file
 }
 
@@ -351,14 +363,11 @@ async function openApplication() {
   const logFile = await startBackend()
   if (quitting) return logFile
   if (!mainWindow) createWindow()
-  // 桌面资源已随软件内置，不需要 PWA；清理旧版缓存但保留 localStorage 登录态。
-  await session.defaultSession.clearStorageData({
-    origin: localOrigin,
-    storages: ['serviceworkers', 'cachestorage'],
-  })
+  await clearCachesPromise
   await mainWindow.loadURL(localOrigin)
   ready = true
   mainWindow.show()
+  logTiming('page-loaded')
   if (SMOKE_TEST) {
     console.log(`WANSHIWU_DESKTOP_SMOKE_OK ${localOrigin}`)
     setTimeout(() => app.quit(), 300)
@@ -375,6 +384,11 @@ async function startWithRecovery() {
     if (!dataLocation) {
       bootstrapDataLocation()
       registerIpc()
+    }
+    if (!mainWindow) {
+      // 先显示启动页，后端在后台并行启动，避免等待数秒没有任何界面。
+      createWindow()
+      logTiming('window-created')
     }
     if (SMOKE_TEST) {
       console.log(`WANSHIWU_DESKTOP_DATA_DIR ${dataLocation.dataDir} (${dataLocation.source})`)
@@ -407,7 +421,7 @@ async function startWithRecovery() {
 Menu.setApplicationMenu(null)
 // 应用页面只来自本机回环地址，必须绕过系统/环境代理，否则后端正常也会 ERR_FAILED。
 app.commandLine.appendSwitch('no-proxy-server')
-app.disableHardwareAcceleration()
+// 保留 Chromium 硬件加速：页面大量使用毛玻璃与阴影，软件渲染会明显卡顿。
 app.setName('万事屋')
 // 仅用于自动化验收：打印解析结果后立即退出，不启动本地服务。
 if (process.argv.includes('--probe-data-location')) {

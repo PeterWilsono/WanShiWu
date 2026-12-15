@@ -15,8 +15,6 @@ const showShell = computed(() => authStore.isAuthenticated && authStore.user !==
   <NetworkStatus />
   <AppHeader v-if="showShell" />
   <router-view v-slot="{ Component, route: currentRoute }">
-    <Transition name="page" mode="out-in">
-      <component :is="Component" :key="currentRoute.path" />
-    </Transition>
+    <component :is="Component" :key="currentRoute.path" />
   </router-view>
 </template>

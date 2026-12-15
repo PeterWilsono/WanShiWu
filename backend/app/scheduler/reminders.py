@@ -3,8 +3,6 @@
 import logging
 from datetime import UTC
 
-from apscheduler.schedulers.background import BackgroundScheduler
-
 from app.db.session import SessionLocal
 from app.modules.life.service import fire_due_reminders
 from app.scheduler.weekly import run_weekly_digest_scan
@@ -25,7 +23,9 @@ def run_reminder_scan() -> None:
         db.close()
 
 
-def create_scheduler() -> BackgroundScheduler:
+def create_scheduler():
+    from apscheduler.schedulers.background import BackgroundScheduler
+
     scheduler = BackgroundScheduler(timezone=UTC)
     scheduler.add_job(
         run_reminder_scan,
